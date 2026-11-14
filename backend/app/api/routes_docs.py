@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import asdict
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -17,8 +19,9 @@ from app.ingestion.loaders import SUPPORTED_EXTENSIONS
 from app.ingestion.pipeline import ingest_directory, ingest_file
 from app.retrieval.retriever import retrieve
 from app.retrieval.vectorstore import get_store
+from app.services import answer_cache
 
-from .schemas import SearchRequest
+from .schemas import AdvisorAnswerRequest, SearchRequest
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -72,6 +75,7 @@ async def upload(
 @router.delete("/{source}")
 def delete(source: str, _: User = Depends(require_admin), db: Session = Depends(get_db)):
     get_store().delete_source(source)
+    answer_cache.clear()
     doc = db.scalar(select(Document).where(Document.source == source))
     if doc:
         db.delete(doc)
@@ -87,6 +91,34 @@ async def reindex(_: User = Depends(require_admin)):
     res = await run_in_threadpool(ingest_directory, s.raw_docs_dir)
     res += await run_in_threadpool(ingest_directory, s.uploads_dir)
     return {"results": res, "total_chunks": get_store().count()}
+
+
+ADVISOR_ANSWERS_FILE = "advisor-answers.json"
+
+
+@router.get("/answers")
+def list_advisor_answers(_: User = Depends(require_admin)):
+    path = get_settings().uploads_dir / ADVISOR_ANSWERS_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+@router.post("/answers")
+async def add_advisor_answer(body: AdvisorAnswerRequest, _: User = Depends(require_admin)):
+    """Human-in-the-loop: an advisor answers a question the system refused, and the answer
+    becomes a citable passage in the knowledge base (category "faq"). Stored as a JSON file in
+    uploads/, so a full re-index restores it."""
+    path = get_settings().uploads_dir / ADVISOR_ANSWERS_FILE
+    items = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    q, a = body.question.strip(), body.answer.strip()
+    items = [i for i in items if i.get("title") != q]  # answering again replaces the old answer
+    items.append({
+        "title": q,
+        "text": f"السؤال: {q}\nالجواب: {a}\n(إجابة مرشد أكاديمي، أضيفت بتاريخ {date.today().isoformat()})",
+        "kind": "advisor_answer",
+    })  # fmt: skip
+    path.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    stats = await run_in_threadpool(ingest_file, path, {"category": "faq"})
+    return {"ok": True, "answers": len(items), **stats}
 
 
 @router.post("/search")

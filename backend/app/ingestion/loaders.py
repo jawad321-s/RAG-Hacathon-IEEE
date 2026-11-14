@@ -13,6 +13,7 @@ import csv
 import io
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -109,8 +110,27 @@ def load_docx(path: Path) -> list[PageContent]:
     return [PageContent(text=clean_text("\n\n".join(blocks)), source=path.name, page=None)]
 
 
+_SOURCE_LINE = re.compile(r"^(?:[-*]\s*)?(?:المصدر الرسمي|المصدر|[Ss]ource)\s*:\s*(https?://\S+).*$", re.M)
+
+
 def load_text(path: Path) -> list[PageContent]:
-    return [PageContent(text=clean_text(path.read_text(encoding="utf-8", errors="ignore")), source=path.name)]
+    """Text/Markdown. A line like "المصدر: https://..." gives the passages before it an official
+    `url` (shown as a clickable link next to the citation). A file with several such lines is
+    split into one logical page per source, so every passage links to its own page."""
+    text = clean_text(path.read_text(encoding="utf-8", errors="ignore"))
+    matches = list(_SOURCE_LINE.finditer(text))
+    url = lambda m: m.group(1).rstrip(".,؛،)")  # noqa: E731
+    if len(matches) <= 1:
+        return [PageContent(text=text, source=path.name, metadata={"url": url(matches[0])} if matches else {})]
+    pages, start = [], 0
+    for m in matches:
+        seg = text[start : m.end()].strip()
+        start = m.end()
+        if seg:
+            pages.append(PageContent(text=seg, source=path.name, metadata={"url": url(m)}))
+    if text[start:].strip():
+        pages.append(PageContent(text=text[start:].strip(), source=path.name))
+    return pages
 
 
 def load_html(path: Path) -> list[PageContent]:

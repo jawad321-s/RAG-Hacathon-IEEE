@@ -36,6 +36,7 @@ const METRICS: [string, string][] = [
   ["faithfulness", "Faithfulness"],
   ["correctness", "Correctness"],
   ["citation_rate", "Citation rate"],
+  ["numeric_grounding", "Numeric grounding"],
   ["refusal_accuracy", "Refusal accuracy"],
 ];
 

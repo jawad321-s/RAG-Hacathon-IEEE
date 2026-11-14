@@ -63,12 +63,16 @@ def run_eval(eval_path: Path | None = None, with_generation: bool = True, out_di
         row["refusal_correct"] = bool(row.get("refused")) == oos
         if with_generation and not row.get("refused") and not oos:
             row["citation_ok"] = bool(row.get("cited"))
+            row["unverified_numbers"] = a.unverified_numbers
+            row["numbers_grounded"] = float(not a.unverified_numbers)
             ctx = build_context(a.sources)
             row["faithfulness"] = faithfulness(ctx, a.answer).get("score")
             if item.get("reference_answer"):
                 row["correctness"] = correctness(item["question"], item["reference_answer"], a.answer).get("score")
         row["latency_ms"] = int((time.perf_counter() - t0) * 1000)
         rows.append(row)
+        if with_generation and s.eval_pause_seconds:
+            time.sleep(s.eval_pause_seconds)  # stay under free-tier rate limits
 
     in_scope = [r for r in rows if r["type"] != "out_of_scope"]
     summary = {
@@ -81,6 +85,8 @@ def run_eval(eval_path: Path | None = None, with_generation: bool = True, out_di
         "faithfulness": _mean([r.get("faithfulness") for r in rows]),
         "correctness": _mean([r.get("correctness") for r in rows]),
         "citation_rate": _mean([float(r["citation_ok"]) for r in rows if "citation_ok" in r]),
+        # share of answers whose every number literally appears in the retrieved passages
+        "numeric_grounding": _mean([r["numbers_grounded"] for r in rows if "numbers_grounded" in r]),
         "refusal_accuracy": _mean([float(r["refusal_correct"]) for r in rows]),
         "avg_latency_ms": _mean([r["latency_ms"] for r in rows]),
         "config": {
@@ -111,7 +117,8 @@ def to_markdown(report: dict) -> str:
         "| Metric | Value |",
         "|---|---|",
     ]
-    for key in ("n_questions", "k", "hit_rate@k", "precision@k", "recall@k", "mrr", "faithfulness", "correctness", "citation_rate", "refusal_accuracy", "avg_latency_ms"):
+    keys = ("n_questions", "k", "hit_rate@k", "precision@k", "recall@k", "mrr", "faithfulness", "correctness")
+    for key in (*keys, "citation_rate", "numeric_grounding", "refusal_accuracy", "avg_latency_ms"):
         lines.append(f"| {key} | {s.get(key)} |")
     lines += ["", "**Config:** `" + json.dumps(s["config"], ensure_ascii=False) + "`", "", "## Per question", ""]
     lines.append("| id | type | hit | P@k | MRR | faithful | correct | refusal ok | question |")

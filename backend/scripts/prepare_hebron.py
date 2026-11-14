@@ -177,74 +177,94 @@ def _table_rows(text: str) -> list[list[str]]:
     return rows
 
 
+COLLEGE_SLUGS = {
+    "كلية الشريعة": "sharia", "كلية العلوم والتكنولوجيا": "science", "كلية الهندسة الزراعة": "agriculture",
+    "كلية التمويل والادارة": "finance-management", "كلية التمريض": "nursing",
+    "كلية العلوم الإنسانية والتربوية": "humanities-education", "كلية الصيدلة": "pharmacy",
+    "كلية الحقوق والعلوم السياسية": "law-politics", "كلية تكنولوجيا المعلومات": "it",
+    "كلية الطب البشري": "medicine", "كلية العلوم الصحية التطبيقية": "health-sciences",
+}  # fmt: skip
+STREAM_SLUGS = {
+    "العلمي": "scientific", "الأدبي": "literary", "الصناعي": "industrial", "الزراعي": "agricultural",
+    "الفندقي": "hospitality", "الريادة والأعمال": "entrepreneurship", "تكنولوجيا المعلومات": "it", "الشرعي": "sharia",
+}  # fmt: skip
+SRC_COLLEGES = "المصدر: https://www.hebron.edu/index.php/academic/aca01/colleges.html"
+SRC_PROGRAMS = "المصدر: https://www.hebron.edu/index.php/academic/aca01/undergraduate.html"
+SRC_ADMISSION = "المصدر: https://www.hebron.edu/index.php/academic/aca02/admission-req.html"
+PROGRAM_TABLE = ["| البرنامج | الساعات المعتمدة | فروع الثانوية العامة المقبولة |", "|---|---|---|"]
+
+
 def overview(general_dir: Path, out: Path) -> int:
+    """One small file per topic (a college, a Tawjihi stream, admission, graduate, diplomas).
+    Small single-topic files keep retrieval diverse (the per-file cap of the rerank pool) and
+    give every answer a precise citation. File names are ASCII; the Arabic H1 is what the UI shows."""
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.md"):
+        old.unlink()
     colleges = _parse_colleges((general_dir / "colleges.md").read_text(encoding="utf-8"))
     programs = [r for r in _table_rows((general_dir / "undergraduate-programs.md").read_text(encoding="utf-8"))
                 if len(r) >= 2 and r[1].isdigit()]
-    diplomas = [r for r in _table_rows((general_dir / "admissions-regulations.md").read_text(encoding="utf-8"))
-                if len(r) >= 5 and r[1].isdigit()]
+    adm = (general_dir / "admissions-regulations.md").read_text(encoding="utf-8")
+    diplomas = [r for r in _table_rows(adm) if len(r) >= 5 and r[1].isdigit()]
     by_college: dict[str, list[list[str]]] = {}
     for r in programs:
         c = _college_of(r[0])
         by_college.setdefault(c if c in colleges else OTHER, []).append(r)  # never drop a program
 
-    src = "المصدر: https://www.hebron.edu/index.php/academic/aca01/colleges.html و https://www.hebron.edu/index.php/academic/aca01/undergraduate.html"
-    lines = ["# الكليات والتخصصات في جامعة الخليل", "",
-             "## قائمة كليات جامعة الخليل", ""]
-    lines += [f"- {c}" for c in colleges if c.startswith("كلية")]
-    lines += ["", f"عدد برامج البكالوريوس: {len(programs)} برنامجاً. عدد برامج الدبلوم المتوسط: {len(diplomas)}.", src, ""]
-    for college, depts in colleges.items():
-        if not college.startswith("كلية") or college == "كلية الدراسات العليا والبحث العلمي":
+    def write(name: str, lines: list[str]) -> None:
+        (out / f"overview-{name}.md").write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+
+    def rows(progs: list[list[str]]) -> list[str]:
+        return [f"| {r[0]} | {r[1]} | {r[2] if len(r) > 2 else ''} |" for r in progs]
+
+    real = [c for c in colleges if c.startswith("كلية")]
+    write("colleges", ["# قائمة كليات جامعة الخليل", "", *[f"- {c}" for c in real], "",
+                       f"عدد برامج البكالوريوس: {len(programs)} برنامجاً. عدد برامج الدبلوم المتوسط: {len(diplomas)}.", "", SRC_COLLEGES])
+    for i, college in enumerate(real):
+        if college == "كلية الدراسات العليا والبحث العلمي":
             continue
         alias = f" ({COLLEGE_ALIASES[college]})" if college in COLLEGE_ALIASES else ""
-        lines += [f"## {college} — التخصصات{alias}", ""]
-        if depts:
-            lines += [f"أقسام {college}: {depts}.", ""]
+        lines = [f"# {college} — التخصصات{alias}", ""]
+        if colleges[college]:
+            lines += [f"أقسام {college}: {colleges[college]}.", ""]
         progs = by_college.get(college, [])
         if progs:
-            lines += [f"برامج البكالوريوس في {college} ({len(progs)}):", "",
-                      "| البرنامج | الساعات المعتمدة | فروع الثانوية العامة المقبولة |", "|---|---|---|"]
-            lines += [f"| {r[0]} | {r[1]} | {r[2] if len(r) > 2 else ''} |" for r in progs]
-            lines.append("")
-        lines += [src, ""]
+            lines += [f"برامج البكالوريوس في {college} ({len(progs)}):", "", *PROGRAM_TABLE, *rows(progs), ""]
+        write(f"college-{COLLEGE_SLUGS.get(college, i)}", [*lines, SRC_PROGRAMS])
     if by_college.get(OTHER):
-        lines += [f"## {OTHER}", "", "| البرنامج | الساعات المعتمدة | فروع الثانوية العامة المقبولة |", "|---|---|---|"]
-        lines += [f"| {r[0]} | {r[1]} | {r[2] if len(r) > 2 else ''} |" for r in by_college[OTHER]] + [""]
-    # Bachelor admission conditions as their own short section (they were crowded out by the
-    # long per-stream lists, which also mention "الثانوية العامة" and "البكالوريوس").
-    adm = (general_dir / "admissions-regulations.md").read_text(encoding="utf-8")
+        write("unassigned-programs", [f"# {OTHER}", "", *PROGRAM_TABLE, *rows(by_college[OTHER]), "", SRC_PROGRAMS])
+
     m = re.search(r"شروط القبول لبرامج البكالوريوس.*?(?=\*\*شروط القبول لبرامج الدبلوم|\n\|)", adm, re.S)
     if m:
         bullets = [b.strip(" *") for b in m.group(0).splitlines() if b.strip().startswith("*") and len(b.strip()) > 3]
-        lines += ["## شروط القبول في برامج البكالوريوس (معدل الثانوية العامة الأدنى وامتحان القبول)", ""]
-        lines += [f"- {b}" for b in bullets]
-        lines += ["", "المصدر: https://www.hebron.edu/index.php/academic/aca02/admission-req.html", ""]
+        write("admission-bachelor", ["# شروط القبول في برامج البكالوريوس (معدل الثانوية العامة الأدنى وامتحان القبول)", "",
+                                     *[f"- {b}" for b in bullets], "", SRC_ADMISSION])
+
     # Programs open to each high-school (Tawjihi) stream: "شو بقدر أدرس إذا أنا أدبي؟"
-    streams = ["العلمي", "الأدبي", "الصناعي", "الزراعي", "الفندقي", "الريادة والأعمال", "تكنولوجيا المعلومات", "الشرعي"]
     norm = lambda t: t.replace("الادبي", "الأدبي")  # noqa: E731
-    for st in streams:
+    for st, slug in STREAM_SLUGS.items():
         ok = [r for r in programs if len(r) > 2 and st in norm(r[2])]
-        if not ok:
-            continue
-        lines += [f"## التخصصات المتاحة لطلبة الفرع {st} في الثانوية العامة (التوجيهي)", "",
-                  f"عدد برامج البكالوريوس التي تقبل الفرع {st}: {len(ok)}.", ""]
-        lines += [f"- {r[0]} ({r[1]} ساعة) — {_college_of(r[0])}" for r in ok] + ["", src, ""]
+        if ok:
+            write(f"stream-{slug}", [f"# التخصصات المتاحة لطلبة الفرع {st} في الثانوية العامة (التوجيهي)", "",
+                                     f"عدد برامج البكالوريوس التي تقبل الفرع {st}: {len(ok)}.", "",
+                                     *[f"- {r[0]} ({r[1]} ساعة) — {_college_of(r[0])}" for r in ok], "", SRC_PROGRAMS])
+
     grad = colleges.get("كلية الدراسات العليا والبحث العلمي", "")
     if grad:
         items = [x.strip() for x in re.split(r"\s(?=ماجستير|الدكتوراة|دكتوراة)", grad) if x.strip()]
-        lines += ["## الدراسات العليا (الماجستير والدكتوراة) — كلية الدراسات العليا والبحث العلمي", ""]
-        lines += [f"- {x}" for x in items] + ["", src, ""]
+        write("graduate", ["# الدراسات العليا (الماجستير والدكتوراة) — كلية الدراسات العليا والبحث العلمي", "",
+                           *[f"- {x}" for x in items], "", SRC_COLLEGES])
     if diplomas:
-        lines += ["## برامج الدبلوم المتوسط (سنتان)", "",
-                  "| البرنامج | الساعات | مدة الدراسة | علامة الثانوية | شروط القبول |", "|---|---|---|---|---|"]
-        lines += [f"| {' | '.join(r[:5])} |" for r in diplomas]
-        lines += ["", "المصدر: https://www.hebron.edu/index.php/academic/aca02/admission-req.html", ""]
-    (out / "colleges-and-majors.md").write_text("\n".join(lines), encoding="utf-8")
+        write("diplomas", ["# برامج الدبلوم المتوسط (سنتان)", "",
+                           "| البرنامج | الساعات | مدة الدراسة | علامة الثانوية | شروط القبول |", "|---|---|---|---|---|",
+                           *[f"| {' | '.join(r[:5])} |" for r in diplomas], "", SRC_ADMISSION])
     return len(programs)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--overview-only"]:  # rebuild overview/ from the committed general/ pages
+        print(json.dumps({"overview_programs": overview(RAW / "general", RAW / "overview")}))
+        sys.exit(0)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     src = Path(sys.argv[1])

@@ -180,3 +180,53 @@ def test_rate_limited_model_cools_down_and_second_provider_answers(monkeypatch):
     llm.complete([{"role": "user", "content": "x"}])
     gemini_retries = [c for c in calls[n:] if c[0] == "gemini"]
     assert len(gemini_retries) == 1  # cooling models skipped, only the last one is still tried
+
+
+def test_answer_cache_serves_repeated_first_turn_question(indexed_store, fake_llm, monkeypatch):
+    calls = {"n": 0}
+    orig = fake_llm.complete
+
+    def counting(messages, **kw):
+        calls["n"] += 1
+        return orig(messages, **kw)
+
+    monkeypatch.setattr(fake_llm, "complete", counting)
+    q = {"question": "كم ساعة تطوع مطلوبة للتخرج من الجامعة؟", "stream": False}
+    with _client() as c:
+        first = c.post("/api/chat", json=q).json()
+        second = c.post("/api/chat", json={**q, "question": "كم ساعه تطوع مطلوبه للتخرج من الجامعه"}).json()  # same after normalization
+        assert first["cached"] is False and second["cached"] is True
+        assert second["answer"] == first["answer"] and second["sources"] and calls["n"] == 1
+        # a follow-up inside a conversation is never served from the cache
+        third = c.post("/api/chat", json={**q, "conversation_id": first["conversation_id"], "conversation_token": first["conversation_token"]}).json()
+        assert third["cached"] is False
+
+
+def test_anonymous_conversation_needs_its_token(indexed_store, fake_llm):
+    with _client() as c:
+        first = c.post("/api/chat", json={"question": "متى تفتح المكتبة يوم السبت؟", "stream": False}).json()
+        cid = first["conversation_id"]
+        assert c.post("/api/chat", json={"question": "وبعدين؟", "conversation_id": cid, "stream": False}).status_code == 404
+        assert c.post("/api/chat", json={"question": "وبعدين؟", "conversation_id": cid, "conversation_token": "x" * 32, "stream": False}).status_code == 404
+        ok = c.post("/api/chat", json={"question": "وبعدين؟", "conversation_id": cid, "conversation_token": first["conversation_token"], "stream": False})
+        assert ok.status_code == 200
+
+
+def test_unverified_numbers_flags_only_numbers_missing_from_sources():
+    from app.generation.generator import Source, unverified_numbers
+
+    src = [Source(index=1, id="a", source="plan.md", page=None, section="خطة 2022", text="مجموع ساعات الخطة: 135 ساعة، الصيدلة 155.", score=1, scores={})]
+    assert unverified_numbers("الخطة 135 ساعة [1] وخطة الصيدلة ١٥٥ ساعة [1].", src) == []
+    assert unverified_numbers("الفرق بينهما 20 ساعة [1]، والمساق T1111.\n1. بند\n2. بند", src) == ["20"]
+    assert unverified_numbers("خطة 2017 فيها 135 [1]", src, question="كم ساعة خطة 2017؟") == []
+
+
+def test_advisor_answer_becomes_a_citable_source(indexed_store, fake_llm):
+    with _client() as c:
+        h = {"Authorization": f"Bearer {_admin_token(c)}"}
+        assert c.post("/api/documents/answers", json={"question": "x?", "answer": "y"}).status_code == 401
+        r = c.post("/api/documents/answers", json={"question": "ماذا يحدث إذا رسبت في امتحان المستوى؟", "answer": "يسجل الطالب مساقاً استدراكياً قبل مساق اللغة."}, headers=h)
+        assert r.status_code == 200 and r.json()["chunks"] >= 1
+        hits = c.post("/api/documents/search", json={"query": "رسبت في امتحان المستوى استدراكي"}, headers=h).json()["hits"]
+        assert hits[0]["metadata"]["source"] == "advisor-answers.json" and hits[0]["metadata"]["category"] == "faq"
+        assert c.delete("/api/documents/advisor-answers.json", headers=h).status_code == 200

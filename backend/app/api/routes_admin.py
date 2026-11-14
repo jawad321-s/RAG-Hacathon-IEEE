@@ -72,7 +72,14 @@ def analytics(days: int = 14, _: User = Depends(require_admin), db: Session = De
             {"question": q.question, "refused": q.refused, "score": round(q.top_score, 3), "at": q.created_at.isoformat()}
             for q in sorted(logs, key=lambda x: x.created_at, reverse=True)[:15]
         ],
-        "unanswered": [q.question for q in logs if q.refused][-15:],
+        # Content gaps, most frequent first: each one can be answered by an advisor from the dashboard.
+        "unanswered": [{"question": q, "count": c} for q, c in Counter(x.question for x in logs if x.refused).most_common(15)],
+        "downvoted": [
+            {"question": x.question, "at": x.created_at.isoformat()}
+            for x in sorted(logs, key=lambda x: x.created_at, reverse=True)
+            if x.message_id in {f.message_id for f in fb if f.rating < 0}
+        ][:10],
+        "cache_hits": sum(1 for x in logs if x.model == "cache"),
     }
 
 

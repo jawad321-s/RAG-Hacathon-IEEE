@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ExternalLink } from "lucide-react";
 
 import { useApp } from "@/components/providers";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -57,8 +58,8 @@ export function SourcesPanel({
                   {s.index}
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold" dir="auto">
-                    {s.source}
+                  <div className="line-clamp-2 text-sm font-semibold leading-5" dir="auto" title={s.source}>
+                    {s.title || s.section || s.source}
                   </div>
                   <div className="mt-0.5 flex gap-3 text-xs text-muted-foreground">
                     {s.page ? (
@@ -71,7 +72,7 @@ export function SourcesPanel({
                       {t("relevance")} <bdi dir="ltr">{(rel * 100).toFixed(0)}%</bdi>
                     </span>
                   </div>
-                  {s.section ? (
+                  {s.title && s.section && s.section !== s.title ? (
                     <div className="mt-1 truncate text-xs" dir="auto">
                       {s.section}
                     </div>
@@ -86,6 +87,18 @@ export function SourcesPanel({
                 >
                   {s.text}
                 </p>
+                {s.url ? (
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="col-span-2 mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    <ExternalLink className="size-3" />
+                    {t("officialSource")}
+                  </a>
+                ) : null}
                 {s.translated && s.original_text ? (
                   <details className="col-span-2 mt-2 text-xs" onClick={(e) => e.stopPropagation()}>
                     <summary className="cursor-pointer text-primary">{t("showOriginal")}</summary>

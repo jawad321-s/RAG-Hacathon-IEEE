@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.config import get_settings
 from app.retrieval.vectorstore import get_store
+from app.services import answer_cache
 
 from .chunker import chunk_pages
 from .loaders import SUPPORTED_EXTENSIONS, load_document
@@ -27,6 +28,8 @@ def ingest_file(path: Path, extra_metadata: dict | None = None, replace: bool = 
     if replace:
         store.delete_source(path.name, rebuild=False)
     n = store.add_chunks(chunks, rebuild=rebuild_index)
+    if rebuild_index:
+        answer_cache.clear()  # cached answers may be stale once the knowledge base changes
     stats = {
         "source": path.name,
         "pages": len(pages),
@@ -58,4 +61,5 @@ def ingest_directory(root: Path | None = None) -> list[dict]:
                 log.exception("Failed to ingest %s", p)
                 results.append({"source": p.name, "error": str(exc)})
     get_store().rebuild_bm25()  # once, after all files
+    answer_cache.clear()
     return results

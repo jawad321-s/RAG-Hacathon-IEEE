@@ -15,7 +15,9 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  TriangleAlert,
   X,
+  Zap,
 } from "lucide-react";
 
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
@@ -39,6 +41,8 @@ type Msg = {
   rewritten?: string;
   streaming?: boolean;
   latency?: number;
+  cached?: boolean;
+  unverified?: string[];
 };
 
 type ConvSummary = { id: number; title: string; updated_at: string };
@@ -48,7 +52,7 @@ function formatWhen(iso: string, lang: string): string {
   if (Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : "en", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 }
-type Doc = { source: string; chunks: number; pages: number };
+type Doc = { source: string; title?: string; chunks: number; pages: number };
 
 /**
  * Chat layout (Swiss anchor): one centered conversation column, history rail on the start side,
@@ -60,6 +64,7 @@ export function ChatView() {
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [conversationId, setConversationId] = React.useState<number | null>(null);
+  const [conversationToken, setConversationToken] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<number | null>(null);
   const [activeCite, setActiveCite] = React.useState<number | null>(null);
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
@@ -104,6 +109,7 @@ export function ChatView() {
     abortRef.current?.abort();
     setMessages([]);
     setConversationId(null);
+    setConversationToken(null);
     setSelected(null);
     setActiveCite(null);
     setSourcesOpen(false);
@@ -114,6 +120,7 @@ export function ChatView() {
     const c = await api<{ id: number; messages: (Msg & { sources: Source[] })[] }>(`/api/conversations/${id}`);
     setMessages(c.messages.map((m) => ({ ...m, cited: [] })));
     setConversationId(c.id);
+    setConversationToken(null); // owned conversations are authorised by the login, not a token
     setSelected(null);
     setHistoryOpen(false);
   }
@@ -139,10 +146,11 @@ export function ChatView() {
 
       try {
         await streamChat(
-          { question: q, conversation_id: conversationId, filters: category ? { category } : null },
+          { question: q, conversation_id: conversationId, conversation_token: conversationToken, filters: category ? { category } : null },
           (ev) => {
             if (ev.type === "sources") {
               setConversationId(ev.conversation_id);
+              setConversationToken(ev.conversation_token ?? null);
               patchLast((m) => ({ ...m, sources: ev.sources, rewritten: ev.rewritten_query }));
             } else if (ev.type === "token") {
               patchLast((m) => ({ ...m, content: m.content + ev.text }));
@@ -154,6 +162,8 @@ export function ChatView() {
                 refused: ev.refused,
                 streaming: false,
                 latency: ev.timings_ms?.total,
+                cached: ev.cached,
+                unverified: ev.unverified_numbers,
               }));
             } else if (ev.type === "error") {
               throw new Error(ev.message);
@@ -172,7 +182,7 @@ export function ChatView() {
         loadHistory();
       }
     },
-    [busy, category, conversationId, loadHistory, t]
+    [busy, category, conversationId, conversationToken, loadHistory, t]
   );
 
   // Landing page links to /chat?q=... — ask that question once on arrival.
@@ -238,8 +248,8 @@ export function ChatView() {
           <div className="border-b px-4 py-3 text-xs font-semibold">{t("library")}</div>
           {library.map((d) => (
             <div key={d.source} className="border-b px-4 py-3">
-              <div className="truncate text-sm" dir="auto">
-                {d.source}
+              <div className="truncate text-sm" dir="auto" title={d.source}>
+                {d.title || d.source}
               </div>
               <div className="text-xs text-muted-foreground">
                 {d.pages ? `${d.pages} ${t("pages")} · ` : ""}
@@ -422,7 +432,12 @@ function AssistantMessage({
               {t("searchedAs")}: «{m.rewritten}»
             </span>
           ) : null}
-          {m.latency ? (
+          {m.cached ? (
+            <span className="ms-auto flex items-center gap-1">
+              <Zap className="size-3" />
+              {t("fromCache")}
+            </span>
+          ) : m.latency ? (
             <span className="ms-auto">
               <bdi>{(m.latency / 1000).toFixed(1)}</bdi> s
             </span>
@@ -432,6 +447,15 @@ function AssistantMessage({
         <div dir="auto">
           <AnswerMarkdown text={m.content} streaming={m.streaming} activeCite={activeCite} onCite={onCite} />
         </div>
+
+        {!m.streaming && m.unverified?.length ? (
+          <p className="mt-3 flex items-start gap-2 border-s-2 border-rule ps-3 text-xs leading-5 text-muted-foreground">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+            <span>
+              {t("unverifiedNumbers")}: <bdi className="font-semibold text-foreground">{m.unverified.join("، ")}</bdi>
+            </span>
+          </p>
+        ) : null}
 
         {/* Folio strip: the sources behind this answer, cited ones in blue. */}
         {!m.streaming && sources.length && !m.refused ? (
@@ -443,7 +467,7 @@ function AssistantMessage({
                   <button
                     key={s.id}
                     onClick={() => onCite(s.index)}
-                    title={s.source}
+                    title={s.title || s.source}
                     className={cn(
                       "flex max-w-[15rem] items-baseline gap-2 border-b border-e px-3 py-2 text-start text-xs transition-colors hover:bg-muted",
                       activeCite === s.index && "bg-muted"
@@ -451,7 +475,7 @@ function AssistantMessage({
                   >
                     <span className={cn("folio text-xl", !isCited && "text-muted-foreground/60")}>{s.index}</span>
                     <span className="min-w-0 truncate" dir="auto">
-                      {s.source}
+                      {s.title || s.section || s.source}
                       {s.page ? ` · ${t("page")} ${s.page}` : ""}
                     </span>
                   </button>

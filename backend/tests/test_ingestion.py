@@ -80,3 +80,18 @@ def test_long_plan_table_keeps_title_and_header():
     last = chunks[-1].text
     assert "علم الحاسوب 2022" in last and "متطلب تخصص اجباري" in last
     assert "| رقم المساق | اسم المساق |" in last
+
+
+def test_markdown_source_lines_become_passage_urls(tmp_path):
+    from app.ingestion.loaders import load_text
+
+    p = tmp_path / "dept.md"
+    part1 = "# قسم الحاسوب\n\n## مجالات العمل\nبرمجة.\n\nالمصدر: https://www.hebron.edu/jobs.html\n\n"
+    p.write_text(part1 + "## نبذة\nتأسس القسم.\n\nالمصدر: https://www.hebron.edu/overview.html\n", encoding="utf-8")
+    pages = load_text(p)
+    assert [pg.metadata["url"] for pg in pages] == ["https://www.hebron.edu/jobs.html", "https://www.hebron.edu/overview.html"]
+    chunks = chunk_pages(pages, size=900)
+    assert chunks[-1].metadata["url"].endswith("overview.html") and "قسم الحاسوب" in chunks[-1].text
+    single = tmp_path / "plan.md"
+    single.write_text("# خطة\n- المصدر الرسمي: https://www.hebron.edu/plan.pdf\n\n## متطلبات\nنص.", encoding="utf-8")
+    assert load_text(single)[0].metadata["url"] == "https://www.hebron.edu/plan.pdf"

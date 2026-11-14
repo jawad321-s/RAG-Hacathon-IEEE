@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 import time
 from collections import defaultdict, deque
@@ -75,6 +77,17 @@ def chat_user(user: User | None = Depends(current_user_optional)) -> User | None
     if user is None and not get_settings().allow_anonymous_chat:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login required")
     return user
+
+
+# ------------------------------------------------- anonymous conversations
+def conversation_token(conv_id: int) -> str:
+    """Anonymous conversations have sequential ids; this HMAC is the capability to continue one,
+    so nobody can attach to someone else's conversation by guessing its id."""
+    return hmac.new(get_settings().jwt_secret.encode(), f"conv:{conv_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def check_conversation_token(conv_id: int, token: str | None) -> bool:
+    return bool(token) and hmac.compare_digest(token, conversation_token(conv_id))
 
 
 # ---------------------------------------------------------------- rate limit

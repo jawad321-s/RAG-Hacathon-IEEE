@@ -174,7 +174,7 @@ class VectorStore:
             if not m:
                 continue
             src = m.get("source", "unknown")
-            a = agg.setdefault(src, {"source": src, "chunks": 0, "pages": set(), "category": m.get("category", "")})
+            a = agg.setdefault(src, {"source": src, "title": m.get("title", ""), "chunks": 0, "pages": set(), "category": m.get("category", "")})
             a["chunks"] += 1
             if m.get("page", -1) != -1:
                 a["pages"].add(m["page"])

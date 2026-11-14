@@ -1,13 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Activity, Ban, Clock, Coins, Database, MessagesSquare, Smile } from "lucide-react";
+import { toast } from "sonner";
+import { Activity, Ban, Check, Clock, Coins, Database, MessagesSquare, Smile, Zap } from "lucide-react";
 
 import { G2Chart } from "@/components/admin/g2-chart";
 import { useApp } from "@/components/providers";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 
 type Analytics = {
@@ -26,7 +29,9 @@ type Analytics = {
   by_day: { date: string; questions: number; refused: number; cost_usd: number }[];
   top_sources: { source: string; count: number }[];
   recent_questions: { question: string; refused: boolean; score: number; at: string }[];
-  unanswered: string[];
+  unanswered: { question: string; count: number }[];
+  downvoted: { question: string; at: string }[];
+  cache_hits: number;
 };
 
 // Chart palette mirrors the CSS tokens (G2 needs concrete colors).
@@ -91,11 +96,12 @@ export function AnalyticsTab() {
     { icon: Smile, label: t("satisfaction"), value: k.satisfaction === null ? "—" : `${(k.satisfaction * 100).toFixed(0)}%` },
     { icon: Activity, label: t("usersConversations"), value: `${k.users} / ${k.conversations}` },
     { icon: Database, label: t("chunks"), value: k.chunks_indexed.toLocaleString() },
+    { icon: Zap, label: t("cacheHits"), value: data.cache_hits.toLocaleString() },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
         {kpis.map(({ icon: Icon, label, value, sub }) => (
           <Card key={label} className="gap-2 py-4">
             <CardHeader className="px-4">
@@ -138,11 +144,7 @@ export function AnalyticsTab() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             {data.unanswered.length ? (
-              data.unanswered.map((q, i) => (
-                <div key={i} dir="auto" className="border-b py-2 text-sm">
-                  {q}
-                </div>
-              ))
+              data.unanswered.map((u) => <UnansweredRow key={u.question} question={u.question} count={u.count} />)
             ) : (
               <Empty />
             )}
@@ -166,6 +168,78 @@ export function AnalyticsTab() {
           </CardContent>
         </Card>
       </div>
+
+      {data.downvoted.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("downvoted")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col divide-y">
+            {data.downvoted.map((q, i) => (
+              <div key={i} dir="auto" className="py-2 text-sm">
+                {q.question}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
+/** A content gap: an advisor can answer it here and the answer joins the knowledge base. */
+function UnansweredRow({ question, count }: { question: string; count: number }) {
+  const { t } = useApp();
+  const [open, setOpen] = React.useState(false);
+  const [answer, setAnswer] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [done, setDone] = React.useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api("/api/documents/answers", { method: "POST", body: JSON.stringify({ question, answer }) });
+      toast.success(t("answerAdded"));
+      setDone(true);
+      setOpen(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="border-b py-2 text-sm">
+      <div className="flex items-start gap-3">
+        <span dir="auto" className="min-w-0 flex-1">
+          {question}
+        </span>
+        {count > 1 ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            <bdi>{count}</bdi> {t("timesAsked")}
+          </span>
+        ) : null}
+        {done ? (
+          <Check className="size-4 shrink-0 text-primary" />
+        ) : (
+          <Button variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => setOpen(!open)}>
+            {t("addAnswer")}
+          </Button>
+        )}
+      </div>
+      {open ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <Textarea value={answer} onChange={(e) => setAnswer(e.target.value)} dir="auto" rows={3} placeholder={t("advisorAnswerPlaceholder")} />
+          <div className="flex gap-2">
+            <Button size="sm" disabled={saving || answer.trim().length < 3} onClick={save}>
+              {t("save")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -33,6 +33,8 @@ class Source:
     scores: dict
     translated: bool = False
     original_text: str = ""
+    url: str = ""
+    title: str = ""
 
 
 @dataclass
@@ -42,6 +44,7 @@ class Answer:
     cited: list[int]
     refused: bool
     rewritten_query: str
+    unverified_numbers: list[str] = field(default_factory=list)
     model: str = ""
     prompt_tokens: int = 0
     completion_tokens: int = 0
@@ -67,6 +70,8 @@ def _to_sources(hits: list[Hit]) -> list[Source]:
                 scores={k: round(float(v), 4) for k, v in h.scores.items()},
                 translated=bool(h.metadata.get("translated")),
                 original_text=str(h.metadata.get("original_text", "")),
+                url=str(h.metadata.get("url", "")),
+                title=str(h.metadata.get("title", "")),
             )
         )
     return out
@@ -101,6 +106,27 @@ def extract_citations(text: str, n_sources: int) -> list[int]:
     return sorted({int(x) for x in _CITATION.findall(text) if 1 <= int(x) <= n_sources})
 
 
+_NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?")
+_LIST_MARKER = re.compile(r"(?m)^\s*\d+[.)]\s")
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def unverified_numbers(answer_text: str, sources: list[Source], question: str = "") -> list[str]:
+    """Deterministic grounding check: numbers (2+ digits) that appear in the answer but in none
+    of the retrieved passages nor in the question. They are either computed by the model
+    (e.g. a difference) or hallucinated, so the UI asks the user to double-check them."""
+    body = _LIST_MARKER.sub("", _CITATION.sub("", answer_text)).translate(_AR_DIGITS)
+    hay = " ".join([question, *(f"{s.text} {s.section} {s.source}" for s in sources)]).translate(_AR_DIGITS)
+    out: list[str] = []
+    for m in _NUMBER.finditer(body):
+        n = m.group(0)
+        if len(re.sub(r"\D", "", n)) < 2 or n in out:
+            continue
+        if not re.search(rf"(?<!\d){re.escape(n)}(?!\d)", hay):
+            out.append(n)
+    return out
+
+
 def _should_refuse(r: RetrievalResult) -> bool:
     return not r.hits or not r.in_scope or not r.confident
 
@@ -129,6 +155,7 @@ def answer(question: str, history: list[dict] | None = None, filters: dict | Non
         cited=cited,
         refused=refused,
         rewritten_query=r.rewritten,
+        unverified_numbers=[] if refused else unverified_numbers(res.text, sources, question),
         model=res.model,
         prompt_tokens=res.prompt_tokens,
         completion_tokens=res.completion_tokens,
@@ -175,6 +202,7 @@ def answer_stream(question: str, history: list[dict] | None = None, filters: dic
         "answer": text,
         "cited": cited,
         "refused": _is_refusal(text) or not cited,
+        "unverified_numbers": [] if (_is_refusal(text) or not cited) else unverified_numbers(text, sources, question),
         "model": usage.get("model", get_settings().llm_model),
         "prompt_tokens": usage.get("prompt_tokens", 0),
         "completion_tokens": usage.get("completion_tokens", 0),

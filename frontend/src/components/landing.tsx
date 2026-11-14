@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 
-type Doc = { source: string; chunks: number; pages: number; category: string };
+type Doc = { source: string; title?: string; chunks: number; pages: number; category: string };
 
 /**
  * Swiss landing page: start-aligned type on a visible 12-column grid, numerals as composition.
@@ -142,8 +142,8 @@ export function Landing() {
             {(docs ?? []).map((d) => (
               <li key={d.source} className="flex items-center gap-3 border-b py-3 text-sm">
                 <FileText className="size-4 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1 truncate" dir="auto">
-                  {d.source}
+                <span className="min-w-0 flex-1 truncate" dir="auto" title={d.source}>
+                  {d.title || d.source}
                 </span>
                 {d.category ? <span className="text-xs text-muted-foreground">{d.category}</span> : null}
                 <span className="text-xs text-muted-foreground">

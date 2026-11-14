@@ -31,7 +31,7 @@
   "relevant_sources": [
    "Academic-Plan-2022-CyberSecurity.md",
    "Academic-Plan-2022-Cyber_Security-Cybercrimes-Investigation.md",
-   "colleges-and-majors.md",
+   "overview-college-it.md",
    "undergraduate-programs.md"
   ],
   "relevant_keywords": [
@@ -58,7 +58,7 @@
   "reference_answer": "ألا يقل معدل الطالب في الثانوية العامة عن 65%، مع اجتياز امتحان القبول.",
   "relevant_sources": [
    "admissions-regulations.md",
-   "colleges-and-majors.md"
+   "overview-admission-bachelor.md"
   ],
   "relevant_keywords": [
    "65%"
@@ -169,7 +169,7 @@
   "question": "شو في تخصصات شريعة؟",
   "reference_answer": "كلية الشريعة: أصول الدين، الفقه وأصوله، الشريعة الإسلامية/فرعي تربية، الشريعة الإسلامية/فرعي إعلام، الشريعة/مسار البنوك الإسلامية، الفقه وأصوله/مسار التحكيم والمحاماة الشرعية، رئيسي أصول دين/فرعي لغة عربية.",
   "relevant_sources": [
-   "colleges-and-majors.md"
+   "overview-college-sharia.md"
   ],
   "relevant_keywords": [
    "بكالوريوس الفقه واصوله"
@@ -181,7 +181,7 @@
   "question": "ما هي الكليات الموجودة في جامعة الخليل؟",
   "reference_answer": "الشريعة، العلوم والتكنولوجيا، الزراعة، التمويل والإدارة، التمريض، العلوم الإنسانية والتربوية، الصيدلة، الحقوق والعلوم السياسية، تكنولوجيا المعلومات، الدراسات العليا، الطب البشري، العلوم الصحية التطبيقية.",
   "relevant_sources": [
-   "colleges-and-majors.md",
+   "overview-colleges.md",
    "colleges.md"
   ],
   "relevant_keywords": [
@@ -194,7 +194,7 @@
   "question": "ما هي تخصصات كلية تكنولوجيا المعلومات وكم ساعة كل تخصص؟",
   "reference_answer": "علم الحاسوب 135، رئيسي حاسوب/فرعي علم البيانات والذكاء الاصطناعي، رئيسي حاسوب/فرعي إدارة أعمال 138، رئيسي حاسوب/فرعي هندسة برمجيات 138، تكنولوجيا الويب والوسائط المتعددة 135، الأمن السيبراني 134، الأمن السيبراني/مسار جرائم إلكترونية 134.",
   "relevant_sources": [
-   "colleges-and-majors.md"
+   "overview-college-it.md"
   ],
   "relevant_keywords": [
    "بكالوريوس تكنولوجيا الويب والوسائط المتعددة"
@@ -206,7 +206,7 @@
   "question": "ما هي برامج الدبلوم المتوسط في جامعة الخليل؟",
   "reference_answer": "برامج سنتان (72 ساعة): الزراعة المحمية والمشاتل، الإنتاج الحيواني، التدريب الرياضي، تكنولوجيا الهواتف النقالة، هندسة التركيبات الكهربائية، التصميم والإنتاج الرقمي، الحضانة ورياض الأطفال، الكيمياء الصناعية، صيانة وترميم المباني، الإدارة وأتمتة المكاتب، تكنولوجيا الصوت، اللغة العبرية.",
   "relevant_sources": [
-   "colleges-and-majors.md",
+   "overview-diplomas.md",
    "admissions-regulations.md",
    "colleges.md"
   ],
@@ -215,13 +215,160 @@
   ]
  },
  {
-  "id": "q20",
+  "id": "q22",
+  "type": "factual",
+  "question": "كم عدد الساعات المعتمدة لبكالوريوس الطب البشري في جامعة الخليل؟",
+  "reference_answer": "264 ساعة معتمدة، ويقبل الفرع العلمي فقط.",
+  "relevant_sources": [
+   "overview-college-medicine.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "264"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q23",
+  "type": "dialect",
+  "question": "قديش ساعات تخصص التمريض وشو الفروع اللي بتقبل فيه؟",
+  "reference_answer": "بكالوريوس علوم التمريض 134 ساعة معتمدة، ويقبل الفرعين العلمي والأدبي.",
+  "relevant_sources": [
+   "overview-college-nursing.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "بكالوريوس علوم التمريض | 134"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q24",
+  "type": "factual",
+  "question": "هل تخصص القبالة متاح للذكور؟",
+  "reference_answer": "لا، بكالوريوس القبالة (136 ساعة) للإناث فقط.",
+  "relevant_sources": [
+   "overview-college-nursing.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "للاناث فقط"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q25",
+  "type": "multi_hop",
+  "question": "What is the difference in credit hours between the Pharmacy bachelor and the Doctor of Pharmacy programs?",
+  "reference_answer": "Bachelor of Pharmacy is 155 credit hours and Doctor of Pharmacy (Pharm.D) is 206, a difference of 51 hours.",
+  "relevant_sources": [
+   "overview-college-pharmacy.md",
+   "undergraduate-programs.md",
+   "Academic-Plan-2025-Doctor-of-Pharmacy.md",
+   "Academic-Plan-2022-Pharmacy.md"
+  ],
+  "relevant_keywords": [
+   "206",
+   "155"
+  ]
+ },
+ {
+  "id": "q26",
+  "type": "factual",
+  "question": "ما هي فروع الثانوية العامة المقبولة في تخصصات القانون؟",
+  "reference_answer": "القانون العام والقانون الخاص والفقه والقانون (139 ساعة لكل منها) تقبل الفروع: الأدبي والعلمي والشرعي.",
+  "relevant_sources": [
+   "overview-college-law-politics.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "بكالوريوس القانون العام | 139"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q27",
+  "type": "dialect",
+  "question": "انا توجيهي ادبي، بقدر ادرس تغذية؟",
+  "reference_answer": "لا، بكالوريوس التغذية والتصنيع الغذائي (145 ساعة) يقبل الفرع العلمي فقط.",
+  "relevant_sources": [
+   "overview-college-agriculture.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "بكالوريوس التغذية والتصنيع الغذائي | 145"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q28",
+  "type": "factual",
+  "question": "ما هي أقسام كلية تكنولوجيا المعلومات؟",
+  "reference_answer": "قسم الحاسوب، قسم تكنولوجيا الويب والوسائط المتعددة، قسم الأمن السيبراني.",
+  "relevant_sources": [
+   "overview-college-it.md",
+   "colleges.md"
+  ],
+  "relevant_keywords": [
+   "قسم تكنولوجيا الويب والوسائط المتعددة"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q29",
+  "type": "factual",
+  "question": "ما هي برامج الماجستير المتاحة في جامعة الخليل؟",
+  "reference_answer": "منها: اللغة العربية وآدابها، اللغويات التطبيقية وتعليم الإنجليزية، التاريخ، الوقاية النباتية، إدارة الأعمال، أصول الدين، القضاء الشرعي، الكيمياء، الرياضيات، الإرشاد النفسي والتربوي، الفقه وأصوله وغيرها.",
+  "relevant_sources": [
+   "overview-graduate.md",
+   "colleges.md"
+  ],
+  "relevant_keywords": [
+   "ماجستير القضاء الشرعي"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q30",
+  "type": "factual",
+  "question": "كم ساعة تخصص العلاج الطبيعي وفي أي كلية؟",
+  "reference_answer": "بكالوريوس العلاج الطبيعي 143 ساعة معتمدة، في كلية العلوم الصحية التطبيقية، ويقبل الفرع العلمي.",
+  "relevant_sources": [
+   "overview-college-health-sciences.md",
+   "undergraduate-programs.md"
+  ],
+  "relevant_keywords": [
+   "بكالوريوس العلاج الطبيعي | 143"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q31",
+  "type": "factual",
+  "question": "كم مدة دراسة برامج الدبلوم المتوسط وكم عدد ساعاتها؟",
+  "reference_answer": "سنتان، 72 ساعة معتمدة، بمعدل ثانوية لا يقل عن 50.",
+  "relevant_sources": [
+   "overview-diplomas.md",
+   "admissions-regulations.md"
+  ],
+  "relevant_keywords": [
+   "| 72 | سنتان | 50 |"
+  ],
+  "strict": true
+ },
+ {
+  "id": "q32",
   "type": "out_of_scope",
   "question": "من فاز بكأس العالم 2022؟"
  },
  {
-  "id": "q21",
+  "id": "q33",
   "type": "out_of_scope",
   "question": "ما هي عاصمة أستراليا؟"
+ },
+ {
+  "id": "q34",
+  "type": "out_of_scope",
+  "question": "اكتبلي كود بايثون بيرتب قائمة ارقام"
  }
 ]

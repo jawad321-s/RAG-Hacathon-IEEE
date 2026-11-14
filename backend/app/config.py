@@ -114,6 +114,12 @@ class Settings(BaseSettings):
     # course records can't crowd the one admission page out before the reranker sees it.
     max_per_source: int = 3
 
+    # --- Answer cache (repeated first-turn questions; cleared when the knowledge base changes) ---
+    answer_cache: bool = True
+    answer_cache_ttl_hours: int = 168
+    # Pause between eval questions, to stay under free-tier rate limits (seconds).
+    eval_pause_seconds: float = 0
+
     # --- Auth --------------------------------------------------------------
     jwt_secret: str = "change-me-in-.env-please-use-a-long-random-string"
     jwt_expire_minutes: int = 60 * 24

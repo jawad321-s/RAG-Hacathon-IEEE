@@ -23,6 +23,8 @@ export type Source = {
   scores: Record<string, number>;
   translated?: boolean;
   original_text?: string;
+  url?: string; // official page this passage came from
+  title?: string; // document title (shown instead of the file name)
 };
 
 export type ChatDone = {
@@ -35,10 +37,12 @@ export type ChatDone = {
   completion_tokens: number;
   timings_ms: Record<string, number>;
   message_id?: number;
+  cached?: boolean;
+  unverified_numbers?: string[];
 };
 
 export type ChatEvent =
-  | { type: "sources"; sources: Source[]; rewritten_query: string; conversation_id: number }
+  | { type: "sources"; sources: Source[]; rewritten_query: string; conversation_id: number; conversation_token?: string }
   | { type: "token"; text: string }
   | ChatDone
   | { type: "error"; message: string };
@@ -107,7 +111,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
 
 /** POST /api/chat and parse the Server-Sent Events stream. */
 export async function streamChat(
-  body: { question: string; conversation_id?: number | null; filters?: Record<string, string> | null },
+  body: { question: string; conversation_id?: number | null; conversation_token?: string | null; filters?: Record<string, string> | null },
   onEvent: (e: ChatEvent) => void,
   signal?: AbortSignal
 ) {
